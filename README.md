@@ -23,13 +23,13 @@ References:
 1. Open the **Actions** tab.
 2. Select **Build IDGram with TDLib 1.8.73**.
 3. Choose **Run workflow** (or push source files to `main`).
-4. Open the completed run and download the `IDGram-debug` artifact.
+4. Open the completed run and download the `IDGram-TDLib-1.8.73-arm64` artifact.
 
 The APK is a debug build for testing, not a Play Store release.
 
-## Source archive
+## Source layout
 
-The source archive is kept in the repository. The build workflow extracts it, upgrades the TDLib engine to 1.8.73 for current Telegram authorization/protocol compatibility, keeps the existing app UI and legacy search implementation, applies the Android compatibility patch, and compiles the APK.
+The app lives in `app/`. `scripts/build_tdlib.sh` builds TDLib 1.8.73 for arm64-v8a before Gradle runs. `IDGram-TDLib-1.8.0-source.zip` is the original upload and is no longer used by the build.
 
 ## Credentials
 

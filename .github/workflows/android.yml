@@ -15,14 +15,21 @@ jobs:
     timeout-minutes: 180
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Cache built TDLib
+        id: tdlib
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            app/src/main/java/org/drinkless/tdlib
+            app/src/main/jniLibs
+          key: tdlib-${{ hashFiles('scripts/build_tdlib.sh', 'app/src/main/cpp/CMakeLists.txt') }}
 
       - name: Install native build tools and Android NDK
         shell: bash
@@ -30,185 +37,37 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y build-essential cmake gperf make perl php-cli git curl unzip pkg-config libssl-dev zlib1g-dev
-          : "${ANDROID_HOME:?ANDROID_HOME is not set on the GitHub runner}"
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-
-          # sdkmanager exits normally, while yes may receive SIGPIPE after
-          # sdkmanager has accepted all licenses. Do not let pipefail treat
-          # that expected SIGPIPE from yes as a build failure.
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          # yes gets SIGPIPE once sdkmanager exits; that is not a failure.
           set +o pipefail
           yes | sdkmanager --licenses >/dev/null
-          sdk_status=${PIPESTATUS[1]}
           set -o pipefail
-          if [ "$sdk_status" -ne 0 ]; then
-            echo "::error::sdkmanager --licenses failed with exit code $sdk_status"
-            exit "$sdk_status"
-          fi
-
-          sdkmanager --install "ndk;26.3.11579264" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager --install "ndk;26.3.11579264" "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.3.11579264" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/26.3.11579264" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
-      - name: Extract the uploaded TDLib 1.8.0 source
-        id: project
-        shell: bash
-        run: |
-          set -euo pipefail
-          ARCHIVE="IDGram-TDLib-1.8.0-source.zip"
-          if [ ! -f "$ARCHIVE" ]; then
-            echo "::error::Expected source archive $ARCHIVE was not found in the repository root."
-            ls -la
-            exit 1
-          fi
-          DEST="$RUNNER_TEMP/idgram-source"
-          mkdir -p "$DEST"
-          unzip -q "$ARCHIVE" -d "$DEST"
-          # Android's ScrollView.LayoutParams is not publicly accessible in Kotlin.
-          # Use the public ViewGroup.LayoutParams; ScrollView converts it to its own params.
-          MAIN_ACTIVITY="$(find "$DEST" -type f -path '*/app/src/main/java/com/idgram/app/MainActivity.kt' -print -quit)"
-          if [ -z "$MAIN_ACTIVITY" ]; then
-            echo "::error::MainActivity.kt was not found in the extracted source."
-            exit 1
-          fi
-          python3 - "$MAIN_ACTIVITY" <<'PY'
-          from pathlib import Path
-          import sys
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          old = 'ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)'
-          new = 'ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)'
-          if old in s:
-              s = s.replace(old, new)
-              p.write_text(s)
-              print('Patched inaccessible ScrollView.LayoutParams')
-          elif new in s:
-              print('LayoutParams fix already present')
-          else:
-              raise SystemExit('Expected ScrollView LayoutParams expression was not found; refusing an unsafe patch')
-          PY
-          # Upgrade only the TDLib engine used for Telegram transport/auth.
-          # The app's existing UI and legacy search implementation remain unchanged.
-          BUILD_SCRIPT="$(find "$DEST" -type f -path '*/.github/scripts/build_tdlib_1_8_0.sh' -print -quit)"
-          if [ -z "$BUILD_SCRIPT" ]; then
-            echo "::error::TDLib build script was not found."
-            exit 1
-          fi
-          python3 - "$BUILD_SCRIPT" <<'PY'
-          from pathlib import Path
-          import re, shlex, sys
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          if "1.8.0" not in s:
-              raise SystemExit("Expected TDLib 1.8.0 version marker not found")
-          s = s.replace("1.8.0", "1.8.73")
-          # Keep the source-integrity guard aligned with the pinned 1.8.73 upstream commit.
-          pin = "61f2c63ee8aa0020f00d1d937b3eefb47a466767"
-          s, sha_count = re.subn(r"(?i)\b[0-9a-f]{40}\b", pin, s)
-          if sha_count < 1:
-              raise SystemExit("No pinned 40-character TDLib commit hash found in build script")
-          print(f"Updated {sha_count} TDLib commit hash reference(s) to {pin}")
+      - name: Build TDLib
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        run: bash scripts/build_tdlib.sh
 
-          lines = s.splitlines()
-          found = [(i, line) for i, line in enumerate(lines)
-                   if "git clone" in line and "github.com/tdlib/td.git" in line]
-          if len(found) != 1:
-              raise SystemExit(f"Expected exactly one TDLib clone command, found {len(found)}")
-          i, line = found[0]
-          tokens = shlex.split(line)
-          if len(tokens) < 4:
-              raise SystemExit("TDLib clone command is too short to patch")
-          dest = tokens[-1]
-          line = re.sub(r'(--branch|-b)\s+\S+\s*', '', line)
-          line = line.replace("git clone ", "git clone --branch master ", 1)
-          lines[i] = line
-          pin = "61f2c63ee8aa0020f00d1d937b3eefb47a466767"
-          # TDLib 1.8.73 removed the obsolete Log.java wrapper. The app's
-          # legacy source-copy script still expects that file, so provide a
-          # source-compatible shim for its deprecated calls.
-          log_shim = (
-              'mkdir -p "' + dest + '/example/java/org/drinkless/tdlib"\n'
-              + "printf '%s\\n' "
-              + "'package org.drinkless.tdlib;' "
-              + "'public final class Log {' "
-              + "'public static void setVerbosityLevel(int level) {}' "
-              + "'public static boolean setFilePath(String path) { return true; }' "
-              + "'public static void setMaxFileSize(long size) {}' "
-              + "'}' "
-              + '> "' + dest + '/example/java/org/drinkless/tdlib/Log.java"'
-          )
-          lines[i+1:i+1] = [
-              log_shim,
-              f'git -C "{dest}" fetch --depth 1 origin {pin}',
-              f'git -C "{dest}" checkout --detach {pin}',
-          ]
-          # This upstream revision's tde2e target requires C++17.
-          # The archived build script still configures TDLib as C++14.
-          # Upgrade that explicit CMake standard before invoking it.
-          build_script = "\n".join(lines) + "\n"
-          if "-DCMAKE_CXX_STANDARD=14" in build_script:
-              build_script = build_script.replace("-DCMAKE_CXX_STANDARD=14", "-DCMAKE_CXX_STANDARD=17")
-          elif "-DCMAKE_CXX_STANDARD=17" in build_script:
-              pass
-          elif "-std=c++14" in build_script:
-              build_script = build_script.replace("-std=c++14", "-std=c++17")
-          else:
-              # Insert the standard override into the TDLib CMake configure command.
-              cmake_lines = [n for n, value in enumerate(build_script.splitlines()) if re.search(r"\\bcmake\\b", value, re.IGNORECASE)]
-              if len(cmake_lines) != 1:
-                  raise SystemExit("Cannot safely identify the TDLib CMake command for C++17 override")
-              values = build_script.splitlines()
-              values[cmake_lines[0]] += " -DCMAKE_CXX_STANDARD=17"
-              build_script = "\n".join(values) + "\n"
-          p.write_text(build_script)
-          print(f"TDLib pinned to official 1.8.73 commit {pin}")
-          PY
-          SETTINGS="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
-          if [ -z "$SETTINGS" ]; then
-            echo "::error::settings.gradle.kts was not found inside the uploaded archive."
-            find "$DEST" -maxdepth 5 -type f | head -100
-            exit 1
-          fi
-          PROJECT_DIR="$(dirname "$SETTINGS")"
-          test -f "$PROJECT_DIR/.github/scripts/build_tdlib_1_8_0.sh"
-          test -f "$PROJECT_DIR/app/src/main/java/com/idgram/app/MainActivity.kt"
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Using project: $PROJECT_DIR"
+      - name: Save built TDLib
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            app/src/main/java/org/drinkless/tdlib
+            app/src/main/jniLibs
+          key: ${{ steps.tdlib.outputs.cache-primary-key }}
 
-      - name: Build official TDLib 1.8.73 JNI and Java bindings
-        working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash .github/scripts/build_tdlib_1_8_0.sh
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
 
       - name: Build debug APK
-        working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gradle --no-daemon clean :app:assembleDebug
+        run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: IDGram-TDLib-1.8.73-arm64
-          path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload generated old-engine bindings
-        uses: actions/upload-artifact@v4
-        with:
-          name: IDGram-TDLib-1.8.73-generated-sources
-          path: |
-            ${{ steps.project.outputs.dir }}/app/src/main/java/org/drinkless/tdlib/*.java
-            ${{ steps.project.outputs.dir }}/app/src/main/jniLibs/arm64-v8a/*.so
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

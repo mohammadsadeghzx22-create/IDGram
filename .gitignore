@@ -16,3 +16,10 @@ keystore.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+.tdlib-build/
+.gradle/
+build/
+app/build/
+app/src/main/jniLibs/
+app/src/main/java/org/drinkless/
