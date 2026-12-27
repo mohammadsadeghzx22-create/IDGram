@@ -1,4 +1,4 @@
-name: Build IDGram with official TDLib 1.8.0
+name: Build IDGram with official TDLib 1.8.73
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build TDLib 1.8.0 Android APK
+    name: Build TDLib 1.8.73 Android APK
     runs-on: ubuntu-22.04
     timeout-minutes: 180
 
@@ -124,7 +124,22 @@ jobs:
           line = line.replace("git clone ", "git clone --branch master ", 1)
           lines[i] = line
           pin = "61f2c63ee8aa0020f00d1d937b3eefb47a466767"
+          # TDLib 1.8.73 removed the obsolete Log.java wrapper. The app's
+          # legacy source-copy script still expects that file, so provide a
+          # source-compatible shim for its deprecated calls.
+          log_shim = (
+              'mkdir -p "' + dest + '/example/java/org/drinkless/tdlib"\n'
+              + "printf '%s\\n' "
+              + "'package org.drinkless.tdlib;' "
+              + "'public final class Log {' "
+              + "'public static void setVerbosityLevel(int level) {}' "
+              + "'public static boolean setFilePath(String path) { return true; }' "
+              + "'public static void setMaxFileSize(long size) {}' "
+              + "'}' "
+              + '> "' + dest + '/example/java/org/drinkless/tdlib/Log.java"'
+          )
           lines[i+1:i+1] = [
+              log_shim,
               f'git -C "{dest}" fetch --depth 1 origin {pin}',
               f'git -C "{dest}" checkout --detach {pin}',
           ]
@@ -143,7 +158,7 @@ jobs:
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
           echo "Using project: $PROJECT_DIR"
 
-      - name: Build official TDLib 1.8.0 JNI and Java bindings
+      - name: Build official TDLib 1.8.73 JNI and Java bindings
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
