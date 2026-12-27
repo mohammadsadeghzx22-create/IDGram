@@ -151,8 +151,16 @@ jobs:
               build_script = build_script.replace("-DCMAKE_CXX_STANDARD=14", "-DCMAKE_CXX_STANDARD=17")
           elif "-DCMAKE_CXX_STANDARD=17" in build_script:
               pass
+          elif "-std=c++14" in build_script:
+              build_script = build_script.replace("-std=c++14", "-std=c++17")
           else:
-              raise SystemExit("Could not locate explicit CMAKE_CXX_STANDARD in TDLib build script")
+              # Insert the standard override into the TDLib CMake configure command.
+              cmake_lines = [n for n, value in enumerate(build_script.splitlines()) if "cmake" in value and "-S" in value]
+              if len(cmake_lines) != 1:
+                  raise SystemExit("Cannot safely identify TDLib CMake configure command for C++17 override")
+              values = build_script.splitlines()
+              values[cmake_lines[0]] += " -DCMAKE_CXX_STANDARD=17"
+              build_script = "\n".join(values) + "\n"
           p.write_text(build_script)
           p.write_text("\n".join(lines) + "\n")
           print(f"TDLib pinned to official 1.8.73 commit {pin}")
