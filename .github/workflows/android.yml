@@ -101,38 +101,29 @@ jobs:
           p = Path(sys.argv[1])
           s = p.read_text()
           if "1.8.0" not in s:
-              raise SystemExit("Expected TDLib 1.8.0 version marker not found in build script")
+              raise SystemExit("Expected TDLib 1.8.0 version marker not found")
           s = s.replace("1.8.0", "1.8.73")
-
-          # v1.8.73 is an official upstream commit, not a v1.8.73 git branch.
-          # Rewrite the TDLib clone to use master, then fetch and pin the release commit.
           lines = s.splitlines()
-          found = []
-          for i, line in enumerate(lines):
-              if "git clone" in line and "github.com/tdlib/td.git" in line:
-                  found.append((i, line))
+          found = [(i, line) for i, line in enumerate(lines)
+                   if "git clone" in line and "github.com/tdlib/td.git" in line]
           if len(found) != 1:
-              raise SystemExit(f"Expected one TDLib clone command, found {len(found)}")
+              raise SystemExit(f"Expected exactly one TDLib clone command, found {len(found)}")
           i, line = found[0]
           tokens = shlex.split(line)
           if len(tokens) < 4:
-              raise SystemExit("TDLib clone command is too short to patch safely")
+              raise SystemExit("TDLib clone command is too short to patch")
           dest = tokens[-1]
-          # Strip any existing branch selector and pin the clone to upstream master.
           line = re.sub(r'(--branch|-b)\s+\S+\s*', '', line)
-          line = re.sub(r'--depth\s+1\s*', '--depth 1 ', line)
-          if '--branch' not in line and re.search(r'\bgit clone\b', line):
-          line = re.sub(r'(--branch|-b)\s+\S+\s*', '', line)
+          line = line.replace("git clone ", "git clone --branch master ", 1)
           lines[i] = line
-          checkout = [
-              f'git -C "{dest}" fetch --depth 1 origin 61f2c63ee8aa0020f00d1d937b3eefb47a466767',
-              f'git -C "{dest}" checkout --detach 61f2c63ee8aa0020f00d1d937b3eefb47a466767',
+          pin = "61f2c63ee8aa0020f00d1d937b3eefb47a466767"
+          lines[i+1:i+1] = [
+              f'git -C "{dest}" fetch --depth 1 origin {pin}',
+              f'git -C "{dest}" checkout --detach {pin}',
           ]
-          lines[i+1:i+1] = checkout
-          p.write_text("\\n".join(lines) + "\\n")
-          print("TDLib pinned to official 1.8.73 commit 61f2c63ee8aa0020f00d1d937b3eefb47a466767")
+          p.write_text("\n".join(lines) + "\n")
+          print(f"TDLib pinned to official 1.8.73 commit {pin}")
           PY
-Y
           SETTINGS="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
           if [ -z "$SETTINGS" ]; then
             echo "::error::settings.gradle.kts was not found inside the uploaded archive."
