@@ -105,7 +105,7 @@ jobs:
           s = s.replace("1.8.0", "1.8.73")
           # Keep the source-integrity guard aligned with the pinned 1.8.73 upstream commit.
           pin = "61f2c63ee8aa0020f00d1d937b3eefb47a466767"
-          s, sha_count = re.subn(r"(?i)\\b[0-9a-f]{40}\\b", pin, s)
+          s, sha_count = re.subn(r"(?i)\b[0-9a-f]{40}\b", pin, s)
           if sha_count < 1:
               raise SystemExit("No pinned 40-character TDLib commit hash found in build script")
           print(f"Updated {sha_count} TDLib commit hash reference(s) to {pin}")
