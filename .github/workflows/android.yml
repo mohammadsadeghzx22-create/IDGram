@@ -61,9 +61,9 @@ jobs:
           import sys
 
           patterns = [
-              re.compile(r'(\\bminSdk(?:Version)?\\s*=\\s*["\\']?)24(["\\']?)'),
-              re.compile(r'(\\bminSdk(?:Version)?\\s*(?:\\(\\s*|\\s+))24(\\s*\\)?)'),
-              re.compile(r'(android:minSdkVersion\\s*=\\s*["\\'])24(["\\'])'),
+              re.compile(r'(\bminSdk(?:Version)?\s*=\s*["\']?)24(["\']?)'),
+              re.compile(r'(\bminSdk(?:Version)?\s*(?:\(\s*|\s+))24(\s*\)?)'),
+              re.compile(r'(android:minSdkVersion\s*=\s*["\'])24(["\'])'),
           ]
 
           changed = []
@@ -77,7 +77,7 @@ jobs:
                   continue
               updated = original
               for pattern in patterns:
-                  updated = pattern.sub(r"\\g<1>26\\g<2>", updated)
+                  updated = pattern.sub(r"\g<1>26\g<2>", updated)
               if updated != original:
                   path.write_text(updated, encoding="utf-8")
                   changed.append(str(path))
