@@ -119,10 +119,10 @@ jobs:
               raise SystemExit("TDLib clone command is too short to patch safely")
           dest = tokens[-1]
           # Strip any existing branch selector and pin the clone to upstream master.
-          line = re.sub(r'(--branch|-b)\\s+(?:"[^"]+"|\\'[^\\']+\\'|\\S+)\\s*', '', line)
-          line = re.sub(r'--depth\\s+1\\s*', '--depth 1 ', line)
-          if "--branch" not in line and re.search(r'\\bgit clone\\b', line):
-              line = re.sub(r'\\bgit clone\\b', 'git clone --branch master', line, count=1)
+          line = re.sub(r"(--branch|-b)\\s+('[^']+'|"[^"]+"|\\S+)\\s*", "", line)
+          line = re.sub(r"--depth\\s+1\\s*", "--depth 1 ", line)
+          if "--branch" not in line and re.search(r"\\bgit clone\\b", line):
+              line = re.sub(r"\\bgit clone\\b", "git clone --branch master", line, count=1)
           lines[i] = line
           checkout = [
               f'git -C "{dest}" fetch --depth 1 origin 61f2c63ee8aa0020f00d1d937b3eefb47a466767',
