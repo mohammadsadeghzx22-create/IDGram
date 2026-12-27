@@ -131,6 +131,11 @@ jobs:
               sys.exit(1)
           PY
 
+      - name: Patch Telegram numeric ID deep links
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/patch_deeplink.py" .
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
