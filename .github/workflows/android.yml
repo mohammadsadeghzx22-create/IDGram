@@ -146,7 +146,7 @@ jobs:
           # This upstream revision's tde2e target requires C++17.
           # The archived build script still configures TDLib as C++14.
           # Upgrade that explicit CMake standard before invoking it.
-          build_script = p.read_text()
+          build_script = "\n".join(lines) + "\n"
           if "-DCMAKE_CXX_STANDARD=14" in build_script:
               build_script = build_script.replace("-DCMAKE_CXX_STANDARD=14", "-DCMAKE_CXX_STANDARD=17")
           elif "-DCMAKE_CXX_STANDARD=17" in build_script:
@@ -162,7 +162,6 @@ jobs:
               values[cmake_lines[0]] += " -DCMAKE_CXX_STANDARD=17"
               build_script = "\n".join(values) + "\n"
           p.write_text(build_script)
-          p.write_text("\n".join(lines) + "\n")
           print(f"TDLib pinned to official 1.8.73 commit {pin}")
           PY
           SETTINGS="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
