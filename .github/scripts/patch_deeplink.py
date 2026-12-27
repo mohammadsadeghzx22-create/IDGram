@@ -85,8 +85,8 @@ def patch_kotlin(path: Path) -> None:
         "        currentId = userId\n        avatarBitmap = null\n        profileImage = null\n        setMessage(\"در حال بررسی شناسه در داده‌های همین حساب تلگرام…\")\n",
         "lookup status")
     text = replace_once(text,
-        '                    setMessage("پروفایل پیدا نشد یا این شناسه در داده‌های قابل‌دسترسی حساب نیست. جزئیات تلگرام: \${result.message}")\n',
-        '                    setMessage("این شناسه در داده‌های شناخته‌شدهٔ همین حساب نیست یا تلگرام اجازهٔ دسترسی نمی‌دهد. صرفِ داشتن ID برای کشف پروفایل کافی نیست. جزئیات: \${result.message}")\n',
+        '                    setMessage("پروفایل پیدا نشد یا این شناسه در داده‌های قابل‌دسترسی حساب نیست. جزئیات تلگرام: ${result.message}")\n',
+        '                    setMessage("این شناسه در داده‌های شناخته‌شدهٔ همین حساب نیست یا تلگرام اجازهٔ دسترسی نمی‌دهد. صرفِ داشتن ID برای کشف پروفایل کافی نیست. جزئیات: ${result.message}")\n',
         "lookup error explanation")
     path.write_text(text, encoding="utf-8")
     print("Patched MainActivity.kt with tg://openmessage and pasted-link support.")
