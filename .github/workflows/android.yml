@@ -88,6 +88,24 @@ jobs:
           else:
               raise SystemExit('Expected ScrollView LayoutParams expression was not found; refusing an unsafe patch')
           PY
+          # Upgrade only the TDLib engine used for Telegram transport/auth.
+          # The app's existing UI and legacy search implementation remain unchanged.
+          BUILD_SCRIPT="$(find "$DEST" -type f -path '*/.github/scripts/build_tdlib_1_8_0.sh' -print -quit)"
+          if [ -z "$BUILD_SCRIPT" ]; then
+            echo "::error::TDLib build script was not found."
+            exit 1
+          fi
+          python3 - "$BUILD_SCRIPT" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          if "1.8.0" not in s:
+              raise SystemExit("Expected TDLib 1.8.0 version marker not found in build script")
+          s = s.replace("1.8.0", "1.8.73")
+          p.write_text(s)
+          print("TDLib engine upgraded from 1.8.0 to 1.8.73")
+          PY
           SETTINGS="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
           if [ -z "$SETTINGS" ]; then
             echo "::error::settings.gradle.kts was not found inside the uploaded archive."
@@ -122,7 +140,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: IDGram-TDLib-1.8.0-arm64
+          name: IDGram-TDLib-1.8.73-arm64
           path: ${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -130,7 +148,7 @@ jobs:
       - name: Upload generated old-engine bindings
         uses: actions/upload-artifact@v4
         with:
-          name: IDGram-TDLib-1.8.0-generated-sources
+          name: IDGram-TDLib-1.8.73-generated-sources
           path: |
             ${{ steps.project.outputs.dir }}/app/src/main/java/org/drinkless/tdlib/*.java
             ${{ steps.project.outputs.dir }}/app/src/main/jniLibs/arm64-v8a/*.so
