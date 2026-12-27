@@ -1,6 +1,6 @@
 # IDGram
 
-Android project built with Kotlin, Gradle and TDLib.
+Android project built with Kotlin, Gradle and TDLib 1.8.73.
 
 ## Telegram numeric-ID links
 
@@ -21,7 +21,7 @@ References:
 ## Build APK
 
 1. Open the **Actions** tab.
-2. Select **Build IDGram APK**.
+2. Select **Build IDGram with TDLib 1.8.73**.
 3. Choose **Run workflow** (or push source files to `main`).
 4. Open the completed run and download the `IDGram-debug` artifact.
 
@@ -29,7 +29,7 @@ The APK is a debug build for testing, not a Play Store release.
 
 ## Source archive
 
-The source archive is kept in the repository. The build workflow extracts it, applies the tracked deep-link integration patch, and compiles the APK.
+The source archive is kept in the repository. The build workflow extracts it, upgrades the TDLib engine to 1.8.73 for current Telegram authorization/protocol compatibility, keeps the existing app UI and legacy search implementation, applies the Android compatibility patch, and compiles the APK.
 
 ## Credentials
 
