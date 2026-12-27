@@ -96,20 +96,25 @@ def patch_manifest(path: Path) -> None:
     if 'android:host="openmessage"' in text:
         print("Manifest deep-link intent filter already exists.")
         return
-    old = """            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="true">
-        </activity>"""
-    new = """            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="true"
-            android:launchMode="singleTop">
-            <intent-filter>
+    text = replace_once(
+        text,
+        '            android:exported="true">',
+        '            android:exported="true"\n            android:launchMode="singleTop">',
+        "AndroidManifest launch mode",
+    )
+    text = replace_once(
+        text,
+        "        </activity>\n",
+        """            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tg" android:host="openmessage" />
             </intent-filter>
-        </activity>"""
-    text = replace_once(text, old, new, "AndroidManifest activity")
+        </activity>
+""",
+        "AndroidManifest VIEW filter",
+    )
     path.write_text(text, encoding="utf-8")
     print("Registered tg://openmessage links in AndroidManifest.xml.")
 
