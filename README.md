@@ -1,17 +1,22 @@
 # IDGram
 
-Android project built with Kotlin and Gradle.
+Android project built with Kotlin, Gradle and TDLib.
 
-## Upload the app source
+## Telegram numeric-ID links
 
-Upload the contents of the extracted `IDGram` project folder to the repository root. The root should contain:
+IDGram registers the Android deep link format:
 
-- `settings.gradle.kts`
-- `build.gradle.kts`
-- `gradle.properties`
-- `app/`
+```text
+tg://openmessage?user_id=8956635406
+```
 
-Keep the repository's `.github/workflows/android.yml` workflow. If the uploaded archive contains another copy of that workflow, do not overwrite the one already in this repository.
+When Android routes this link to IDGram, the app extracts the numeric ID and checks it against the currently signed-in account's TDLib peer database. A full link can also be pasted into the search field.
+
+**Important limitation:** this is not a global Telegram ID search. For regular user accounts, TDLib's `getUser` reads locally known user data. Telegram requires a valid account-specific peer access hash to interact with a user; a numeric ID alone cannot be used to discover any arbitrary account. The profile may therefore resolve only when Telegram has already made that peer known to the signed-in account (for example through existing chats, contacts, groups or other legitimate interactions). Installing an older TDLib build does not remove this server-side restriction.
+
+References:
+- [TDLib getUser](https://core.telegram.org/tdlib/docs/classtd_1_1td__api_1_1get__user.html)
+- [Telegram peer database and access hashes](https://core.telegram.org/api/peers)
 
 ## Build APK
 
@@ -22,6 +27,10 @@ Keep the repository's `.github/workflows/android.yml` workflow. If the uploaded 
 
 The APK is a debug build for testing, not a Play Store release.
 
+## Source archive
+
+The source archive is kept in the repository. The build workflow extracts it, applies the tracked deep-link integration patch, and compiles the APK.
+
 ## Credentials
 
-Keep this repository private while it contains Telegram API configuration. Do not publish API credentials in a public repository. Never commit Telegram login codes, passwords, session files, or signing keys.
+Do not publish Telegram API configuration without understanding Telegram's API terms. Never commit Telegram login codes, passwords, session files, or signing keys.
