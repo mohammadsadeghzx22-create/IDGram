@@ -65,6 +65,29 @@ jobs:
           DEST="$RUNNER_TEMP/idgram-source"
           mkdir -p "$DEST"
           unzip -q "$ARCHIVE" -d "$DEST"
+          # Android's ScrollView.LayoutParams is not publicly accessible in Kotlin.
+          # Use the public ViewGroup.LayoutParams; ScrollView converts it to its own params.
+          MAIN_ACTIVITY="$(find "$DEST" -type f -path '*/app/src/main/java/com/idgram/app/MainActivity.kt' -print -quit)"
+          if [ -z "$MAIN_ACTIVITY" ]; then
+            echo "::error::MainActivity.kt was not found in the extracted source."
+            exit 1
+          fi
+          python3 - "$MAIN_ACTIVITY" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = 'ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)'
+          new = 'ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)'
+          if old in s:
+              s = s.replace(old, new)
+              p.write_text(s)
+              print('Patched inaccessible ScrollView.LayoutParams')
+          elif new in s:
+              print('LayoutParams fix already present')
+          else:
+              raise SystemExit('Expected ScrollView LayoutParams expression was not found; refusing an unsafe patch')
+          PY
           SETTINGS="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
           if [ -z "$SETTINGS" ]; then
             echo "::error::settings.gradle.kts was not found inside the uploaded archive."
