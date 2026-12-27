@@ -155,9 +155,9 @@ jobs:
               build_script = build_script.replace("-std=c++14", "-std=c++17")
           else:
               # Insert the standard override into the TDLib CMake configure command.
-              cmake_lines = [n for n, value in enumerate(build_script.splitlines()) if "cmake" in value and "-S" in value]
+              cmake_lines = [n for n, value in enumerate(build_script.splitlines()) if re.search(r"\\bcmake\\b", value, re.IGNORECASE)]
               if len(cmake_lines) != 1:
-                  raise SystemExit("Cannot safely identify TDLib CMake configure command for C++17 override")
+                  raise SystemExit("Cannot safely identify the TDLib CMake command for C++17 override")
               values = build_script.splitlines()
               values[cmake_lines[0]] += " -DCMAKE_CXX_STANDARD=17"
               build_script = "\n".join(values) + "\n"
