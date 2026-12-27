@@ -12,23 +12,43 @@ jobs:
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Extract uploaded source archive
+        shell: bash
+        run: |
+          set -e
+          mkdir -p source
+          ARCHIVE="$(find . -maxdepth 2 -type f -iname '*.zip' | head -n 1)"
+          if [ -z "$ARCHIVE" ]; then
+            echo "::error::No source ZIP found in repository."
+            exit 1
+          fi
+          unzip -q "$ARCHIVE" -d source
+          echo "Archive extracted: $ARCHIVE"
+          find source -maxdepth 4 \( -name settings.gradle -o -name settings.gradle.kts \) -print
+
       - name: Locate Android project
         id: project
         shell: bash
         run: |
-          if [ -f "settings.gradle.kts" ]; then
-            echo "dir=." >> "$GITHUB_OUTPUT"
-          elif [ -f "IDGram/settings.gradle.kts" ]; then
-            echo "dir=IDGram" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::Could not find settings.gradle.kts. Upload the contents of the IDGram project folder to the repository."
+          set -e
+          SETTINGS="$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          if [ -z "$SETTINGS" ]; then
+            echo "::error::No settings.gradle or settings.gradle.kts found in the uploaded ZIP."
+            echo "Archive contents:"
+            find source -maxdepth 4 -type f | head -100
             exit 1
+          fi
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Android project: $PROJECT_DIR"
+          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
+            echo "::warning::Gradle wrapper not found; the workflow will use installed Gradle."
           fi
 
       - name: Set up Java 17
@@ -36,7 +56,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -53,7 +72,14 @@ jobs:
 
       - name: Build debug APK
         working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle --no-daemon clean :app:assembleDebug
+        shell: bash
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon clean :app:assembleDebug
+          else
+            gradle --no-daemon clean :app:assembleDebug
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
